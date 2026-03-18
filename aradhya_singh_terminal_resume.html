@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>aradhya@resume:~$</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d1117;
+    --terminal-bg: #0d1117;
+    --green: #39d353;
+    --green-dim: #26a641;
+    --cyan: #58a6ff;
+    --yellow: #e3b341;
+    --red: #f85149;
+    --magenta: #bc8cff;
+    --white: #c9d1d9;
+    --dim: #484f58;
+    --border: #21262d;
+    --selection: rgba(88, 166, 255, 0.15);
+  }
+
+  html, body {
+    height: 100%;
+    background: #010409;
+    font-family: 'JetBrains Mono', monospace;
+    overflow: hidden;
+  }
+
+  /* CRT scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* Outer frame */
+  .os-frame {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: #010409;
+  }
+
+  /* Taskbar */
+  .taskbar {
+    height: 28px;
+    background: #161b22;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 16px;
+    font-size: 10px;
+    color: var(--dim);
+    flex-shrink: 0;
+  }
+  .taskbar-logo { color: var(--green); font-weight: 700; letter-spacing: 0.05em; }
+  .taskbar-spacer { flex: 1; }
+  .taskbar-time { color: var(--white); }
+  .taskbar-active {
+    background: rgba(57,211,83,0.1);
+    border: 1px solid rgba(57,211,83,0.2);
+    color: var(--green);
+    padding: 2px 10px;
+    border-radius: 3px;
+    font-size: 9px;
+  }
+
+  /* Desktop */
+  .desktop {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow: hidden;
+    position: relative;
+    background: radial-gradient(ellipse at center, #0d1117 0%, #010409 100%);
+  }
+
+  /* Matrix rain bg */
+  #matrix-canvas {
+    position: absolute;
+    inset: 0;
+    opacity: 0.03;
+    pointer-events: none;
+  }
+
+  /* Terminal window */
+  .terminal-window {
+    width: min(900px, 100%);
+    height: min(600px, calc(100vh - 80px));
+    background: var(--terminal-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    box-shadow:
+      0 0 0 1px rgba(57,211,83,0.05),
+      0 20px 60px rgba(0,0,0,0.8),
+      0 0 40px rgba(57,211,83,0.03);
+    position: relative;
+    z-index: 1;
+    animation: bootUp 0.4s ease-out;
+  }
+
+  @keyframes bootUp {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* Title bar */
+  .title-bar {
+    height: 36px;
+    background: #161b22;
+    border-bottom: 1px solid var(--border);
+    border-radius: 8px 8px 0 0;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .traffic-lights { display: flex; gap: 6px; }
+  .tl {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: filter 0.2s;
+  }
+  .tl:hover { filter: brightness(1.3); }
+  .tl-red { background: #ff5f57; }
+  .tl-yellow { background: #febc2e; }
+  .tl-green { background: #28c840; }
+
+  .title-bar-text {
+    flex: 1;
+    text-align: center;
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 0.05em;
+  }
+
+  .title-bar-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .tb-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .tb-btn:hover { border-color: var(--green); color: var(--green); }
+  .tb-btn-green { border-color: rgba(57,211,83,0.3); color: var(--green); }
+  .tb-btn-green:hover { background: rgba(57,211,83,0.1); }
+
+  /* Terminal body */
+  .terminal-body {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px 20px;
+    scroll-behavior: smooth;
+    cursor: text;
+  }
+
+  .terminal-body::-webkit-scrollbar { width: 4px; }
+  .terminal-body::-webkit-scrollbar-track { background: transparent; }
+  .terminal-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Output lines */
+  .line {
+    font-size: 12.5px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .line.cmd { color: var(--white); }
+  .line.output { color: var(--white); }
+  .line.success { color: var(--green); }
+  .line.info { color: var(--cyan); }
+  .line.warn { color: var(--yellow); }
+  .line.error { color: var(--red); }
+  .line.dim { color: var(--dim); }
+  .line.magenta { color: var(--magenta); }
+  .line.blank { height: 6px; }
+
+  .prompt-prefix {
+    color: var(--green);
+    font-weight: 700;
+    user-select: none;
+  }
+  .prompt-path { color: var(--cyan); }
+  .prompt-sym { color: var(--magenta); }
+
+  /* Input line */
+  .input-line {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 2px 0;
+    flex-shrink: 0;
+  }
+
+  .input-field {
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--white);
+    flex: 1;
+    caret-color: var(--green);
+  }
+
+  /* Sections styling */
+  .section-header {
+    color: var(--yellow);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .kv-key { color: var(--cyan); }
+  .kv-val { color: var(--white); }
+  .tag { color: var(--magenta); }
+  .accent { color: var(--green); font-weight: 700; }
+  .company { color: var(--yellow); }
+  .period { color: var(--dim); }
+
+  /* ASCII art */
+  .ascii { color: var(--green); font-size: 11px; line-height: 1.2; }
+
+  /* Progress bar */
+  .prog-bar {
+    display: inline-block;
+    color: var(--green);
+  }
+  .prog-bar-bg { color: var(--dim); }
+
+  /* Blink cursor in ASCII */
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  .blink { animation: blink 1s step-end infinite; }
+
+  /* Typing animation */
+  @keyframes typeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .typed { animation: typeIn 0.05s ease; }
+
+  /* Help table */
+  .help-row { display: flex; gap: 0; }
+  .help-cmd { color: var(--green); width: 140px; flex-shrink: 0; }
+  .help-desc { color: var(--dim); }
+
+  /* Highlight on hover for commands in help */
+  .clickable-cmd {
+    color: var(--green);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: rgba(57,211,83,0.3);
+  }
+  .clickable-cmd:hover { color: #7ee787; text-decoration-color: var(--green); }
+
+  @media print {
+    .taskbar, .title-bar, .input-area { display: none !important; }
+    .terminal-window { height: auto; box-shadow: none; border: none; }
+    .terminal-body { overflow: visible; height: auto; }
+    html, body { overflow: auto; height: auto; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix-canvas"></canvas>
+
+<div class="os-frame">
+  <div class="taskbar">
+    <span class="taskbar-logo">◈ ARADHYA-OS</span>
+    <span class="taskbar-active">● resume.sh</span>
+    <span class="taskbar-spacer"></span>
+    <span id="clock" class="taskbar-time"></span>
+  </div>
+
+  <div class="desktop">
+    <canvas id="matrix-canvas"></canvas>
+
+    <div class="terminal-window" id="terminal">
+      <div class="title-bar">
+        <div class="traffic-lights">
+          <div class="tl tl-red" title="close"></div>
+          <div class="tl tl-yellow" title="minimise"></div>
+          <div class="tl tl-green" title="maximise"></div>
+        </div>
+        <div class="title-bar-text">aradhya@resume: ~</div>
+        <div class="title-bar-actions">
+          <button class="tb-btn" onclick="clearTerminal()">clear</button>
+          <button class="tb-btn tb-btn-green" onclick="downloadHTML()">⬇ html</button>
+          <button class="tb-btn tb-btn-green" onclick="window.print()">⬇ pdf</button>
+        </div>
+      </div>
+
+      <div class="terminal-body" id="output" onclick="focusInput()">
+        <!-- output rendered here -->
+      </div>
+
+      <div style="padding: 4px 20px 14px; border-top: 1px solid #161b22; flex-shrink:0;">
+        <div class="input-line">
+          <span class="prompt-prefix">aradhya</span><span style="color:var(--dim)">@</span><span class="prompt-path">resume</span><span style="color:var(--dim)">:</span><span class="prompt-path">~</span><span class="prompt-sym"> $ </span>
+          <input class="input-field" id="cmd-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="" autofocus>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ────────────────────────────────────────────────────────────────────
+const RESUME = {
+  name: "Aradhya Singh",
+  title: "Software Engineer II",
+  location: "Bengaluru, India",
+  email: "aradhya301@gmail.com",
+  phone: "+91 9456609191",
+  linkedin: "linkedin.com/in/aradhya-singh",
+  summary: "Software engineer with 5 years of experience building Python-based\nframeworks, backend validation systems, and large-scale automation\ntooling that interact with distributed services and APIs.\n\nStrong focus on reliability engineering, debugging cross-service\nfailures, and writing maintainable production-quality code.",
+  experience: [
+    {
+      company: "INFOBLOX",
+      role: "Software Engineer II",
+      period: "Apr 2024 – Present",
+      location: "Bengaluru, India",
+      bullets: [
+        "Implemented data validation pipelines comparing distributed service\n    outputs with dashboard states, identifying system inconsistencies",
+        "Debugged cross-service payload mismatches and edge-case failures\n    in collaboration with backend engineers",
+        "Refactored large Python modules to improve maintainability,\n    modularity, and performance",
+        "Participated in feature design discussions by validating system\n    behavior against real-world scenarios",
+        "Built reusable Python tooling that reduced repetitive debugging\n    effort and improved defect detection across validation workflows",
+      ]
+    },
+    {
+      company: "INFOBLOX",
+      role: "Software Engineer I",
+      period: "Jan 2021 – Mar 2024",
+      location: "Bengaluru, India",
+      bullets: [
+        "Wrote scalable Python utilities to validate system behavior\n    under edge cases",
+        "Improved product reliability through structured failure analysis\n    and debugging",
+        "Collaborated with developers to diagnose service-level defects",
+      ]
+    },
+    {
+      company: "ORACLE CERNER",
+      role: "System Engineer",
+      period: "Jul 2020 – Dec 2020",
+      location: "Bengaluru, India",
+      bullets: [
+        "Implemented a comprehensive performance monitoring system for\n    Cerner Solutions, decreasing downtime and improving overall\n    system reliability",
+      ]
+    }
+  ],
+  skills: {
+    "Languages":   ["Python"],
+    "Frameworks":  ["Playwright", "PyTest", "REST APIs"],
+    "AI / ML":     ["OpenAI API", "LangChain"],
+    "Focus Areas": ["Distributed Systems", "Automation", "Reliability Engineering", "Backend Validation"],
+  },
+  projects: [
+    {
+      name: "Mood-Based Quote Generator",
+      tag: "AI Backend",
+      desc: "Python backend service integrating OpenAI APIs to generate dynamic,\npersonalized content based on user mood inputs."
+    },
+    {
+      name: "Routine Roulette",
+      tag: "Gamified Productivity",
+      desc: "Gamified productivity engine with AI-based generation pipelines\nfor dynamic task recommendations."
+    }
+  ],
+  education: {
+    institution: "SRM Institute of Science and Technology",
+    location: "Chennai, India"
+  }
+};
+
+// ── TERMINAL ENGINE ──────────────────────────────────────────────────────────
+const output = document.getElementById('output');
+const input  = document.getElementById('cmd-input');
+let history = [], histIdx = -1;
+
+function focusInput() { input.focus(); }
+
+function println(text = '', cls = 'output') {
+  const d = document.createElement('div');
+  d.className = `line ${cls}`;
+  d.innerHTML = text;
+  output.appendChild(d);
+  output.scrollTop = output.scrollHeight;
+}
+
+function blank() { println('', 'blank'); }
+
+function prompt_str() {
+  return `<span class="prompt-prefix">aradhya</span><span style="color:var(--dim)">@</span><span class="prompt-path">resume</span><span style="color:var(--dim)">:</span><span class="prompt-path">~</span><span class="prompt-sym"> $ </span>`;
+}
+
+function printCmd(cmd) {
+  println(prompt_str() + `<span style="color:var(--white)">${escHtml(cmd)}</span>`, 'cmd');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function bar(val, max=100, width=20) {
+  const filled = Math.round((val/max)*width);
+  const empty = width - filled;
+  return `<span class="prog-bar">${'█'.repeat(filled)}</span><span class="prog-bar-bg">${'░'.repeat(empty)}</span>`;
+}
+
+// ── BOOT SEQUENCE ────────────────────────────────────────────────────────────
+async function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function typeText(text, cls='output', delay=18) {
+  const d = document.createElement('div');
+  d.className = `line ${cls}`;
+  output.appendChild(d);
+  for (let i = 0; i < text.length; i++) {
+    d.textContent += text[i];
+    output.scrollTop = output.scrollHeight;
+    await sleep(delay);
+  }
+}
+
+async function boot() {
+  await sleep(200);
+  println(`<span class="ascii">
+  █████╗ ██████╗  █████╗ ██████╗ ██╗  ██╗██╗   ██╗ █████╗ 
+ ██╔══██╗██╔══██╗██╔══██╗██╔══██╗██║  ██║╚██╗ ██╔╝██╔══██╗
+ ███████║██████╔╝███████║██║  ██║███████║ ╚████╔╝ ███████║
+ ██╔══██║██╔══██╗██╔══██║██║  ██║██╔══██║  ╚██╔╝  ██╔══██║
+ ██║  ██║██║  ██║██║  ██║██████╔╝██║  ██║   ██║   ██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═════╝ ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝</span>`);
+  await sleep(100);
+  println(`<span class="dim">────────────────────────────────────────────────────────────────</span>`);
+  println(`<span class="green">  Software Engineer  ·  5 Years Experience  ·  Bengaluru, India</span>`, 'success');
+  println(`<span class="dim">────────────────────────────────────────────────────────────────</span>`);
+  blank();
+  println(`<span class="dim">Initializing resume.sh v2.0.0...</span>`);
+  await sleep(300);
+  println(`<span class="success">✓</span> <span class="dim">Loaded profile data</span>`);
+  await sleep(150);
+  println(`<span class="success">✓</span> <span class="dim">Indexed 5 years of experience</span>`);
+  await sleep(150);
+  println(`<span class="success">✓</span> <span class="dim">Mounted skills filesystem</span>`);
+  await sleep(150);
+  println(`<span class="success">✓</span> <span class="dim">AI tools connected</span>`);
+  await sleep(300);
+  blank();
+  println(`Type <span class="clickable-cmd" onclick="runCmd('help')">help</span> to see available commands.`, 'info');
+  blank();
+}
+
+// ── COMMANDS ─────────────────────────────────────────────────────────────────
+const COMMANDS = {
+
+  help() {
+    blank();
+    println(`<span class="section-header">AVAILABLE COMMANDS</span>`);
+    blank();
+    const cmds = [
+      ['whoami',     'Display name, title & contact info'],
+      ['summary',    'Professional summary'],
+      ['experience', 'Full work history'],
+      ['skills',     'Technical skills with proficiency bars'],
+      ['projects',   'Personal & side projects'],
+      ['education',  'Academic background'],
+      ['contact',    'Get in touch'],
+      ['all',        'Print full resume at once'],
+      ['clear',      'Clear terminal'],
+      ['help',       'Show this help menu'],
+    ];
+    cmds.forEach(([cmd, desc]) => {
+      println(`  <span class="help-cmd clickable-cmd" onclick="runCmd('${cmd}')">${cmd}</span>  <span class="help-desc">${desc}</span>`);
+    });
+    blank();
+    println(`<span class="dim">Tip: click any command above or type it below ↓</span>`);
+    blank();
+  },
+
+  whoami() {
+    blank();
+    println(`<span class="section-header">◈ IDENTITY</span>`);
+    blank();
+    println(`  <span class="kv-key">name       </span>  <span class="accent">${RESUME.name}</span>`);
+    println(`  <span class="kv-key">title      </span>  <span class="kv-val">${RESUME.title}</span>`);
+    println(`  <span class="kv-key">location   </span>  <span class="kv-val">${RESUME.location}</span>`);
+    println(`  <span class="kv-key">email      </span>  <span class="cyan">${RESUME.email}</span>`, 'info');
+    println(`  <span class="kv-key">phone      </span>  <span class="kv-val">${RESUME.phone}</span>`);
+    println(`  <span class="kv-key">linkedin   </span>  <span class="cyan">${RESUME.linkedin}</span>`, 'info');
+    println(`  <span class="kv-key">experience </span>  <span class="kv-val">5 years</span>`);
+    blank();
+  },
+
+  summary() {
+    blank();
+    println(`<span class="section-header">◈ SUMMARY</span>`);
+    blank();
+    RESUME.summary.split('\n').forEach(l =>
+      println(`  <span class="kv-val">${l}</span>`)
+    );
+    blank();
+  },
+
+  experience() {
+    blank();
+    println(`<span class="section-header">◈ WORK EXPERIENCE</span>`);
+    RESUME.experience.forEach((job, i) => {
+      blank();
+      println(`  <span class="company">[${job.company}]</span>  <span class="period">${job.period}</span>`);
+      println(`  <span class="accent">▸ ${job.role}</span>  <span class="dim">${job.location}</span>`);
+      blank();
+      job.bullets.forEach(b => {
+        println(`    <span class="dim">•</span> <span class="kv-val">${b}</span>`);
+      });
+      if (i < RESUME.experience.length - 1)
+        println(`  <span class="dim">────────────────────────────────────────</span>`);
+    });
+    blank();
+  },
+
+  skills() {
+    blank();
+    println(`<span class="section-header">◈ TECHNICAL SKILLS</span>`);
+    blank();
+
+    const levels = {
+      'Python': 92, 'Playwright': 85, 'PyTest': 88, 'REST APIs': 82,
+      'OpenAI API': 75, 'LangChain': 70,
+      'Distributed Systems': 80, 'Automation': 90, 'Reliability Engineering': 85, 'Backend Validation': 90
+    };
+
+    Object.entries(RESUME.skills).forEach(([cat, items]) => {
+      println(`  <span class="tag">[ ${cat} ]</span>`);
+      items.forEach(skill => {
+        const pct = levels[skill] || 75;
+        println(`    <span class="kv-key" style="display:inline-block;width:200px">${skill}</span>  ${bar(pct)} <span class="dim"> ${pct}%</span>`);
+      });
+      blank();
+    });
+  },
+
+  projects() {
+    blank();
+    println(`<span class="section-header">◈ PROJECTS</span>`);
+    RESUME.projects.forEach(p => {
+      blank();
+      println(`  <span class="accent">▸ ${p.name}</span>  <span class="tag">[${p.tag}]</span>`);
+      p.desc.split('\n').forEach(l =>
+        println(`    <span class="kv-val">${l}</span>`)
+      );
+    });
+    blank();
+  },
+
+  education() {
+    blank();
+    println(`<span class="section-header">◈ EDUCATION</span>`);
+    blank();
+    println(`  <span class="kv-key">institution </span>  <span class="accent">${RESUME.education.institution}</span>`);
+    println(`  <span class="kv-key">location    </span>  <span class="kv-val">${RESUME.education.location}</span>`);
+    blank();
+  },
+
+  contact() {
+    blank();
+    println(`<span class="section-header">◈ CONTACT</span>`);
+    blank();
+    println(`  <span class="dim">$</span> <span class="cyan">mailto ${RESUME.email}</span>`);
+    println(`  <span class="dim">$</span> <span class="cyan">call   ${RESUME.phone}</span>`);
+    println(`  <span class="dim">$</span> <span class="cyan">open   ${RESUME.linkedin}</span>`);
+    blank();
+    println(`  <span class="success">Status: OPEN TO WORK ✓</span>`);
+    blank();
+  },
+
+  all() {
+    COMMANDS.whoami();
+    COMMANDS.summary();
+    COMMANDS.experience();
+    COMMANDS.skills();
+    COMMANDS.projects();
+    COMMANDS.education();
+    COMMANDS.contact();
+  },
+
+  clear() {
+    output.innerHTML = '';
+    println(`<span class="dim">Terminal cleared. Type <span class="clickable-cmd" onclick="runCmd('help')">help</span> for commands.</span>`);
+    blank();
+  },
+};
+
+// ── INPUT HANDLER ────────────────────────────────────────────────────────────
+function runCmd(raw) {
+  const cmd = raw.trim().toLowerCase();
+  if (!cmd) return;
+
+  history.unshift(cmd);
+  histIdx = -1;
+  printCmd(raw.trim());
+
+  if (COMMANDS[cmd]) {
+    COMMANDS[cmd]();
+  } else if (cmd === 'ls') {
+    blank();
+    println(`<span class="kv-val">whoami  summary  experience  skills  projects  education  contact  all</span>`);
+    blank();
+  } else if (cmd === 'pwd') {
+    println(`<span class="kv-val">/home/aradhya/resume</span>`);
+    blank();
+  } else if (cmd === 'cat readme.md' || cmd === 'readme') {
+    COMMANDS.summary();
+  } else if (cmd.startsWith('echo')) {
+    println(`<span class="kv-val">${escHtml(raw.slice(5))}</span>`);
+    blank();
+  } else if (cmd === 'exit' || cmd === 'quit') {
+    blank();
+    println(`<span class="warn">Nice try. You can't quit this resume. 😄</span>`);
+    blank();
+  } else if (cmd === 'sudo hire aradhya') {
+    blank();
+    println(`<span class="success">✓ Executing hire sequence...</span>`);
+    println(`<span class="success">✓ Verifying 5 years experience... OK</span>`);
+    println(`<span class="success">✓ Checking Python expertise... OK</span>`);
+    println(`<span class="success">✓ Validating reliability skills... OK</span>`);
+    blank();
+    println(`<span class="accent">🎉 Hire request submitted! Please reach out at ${RESUME.email}</span>`);
+    blank();
+  } else {
+    blank();
+    println(`<span class="error">bash: ${escHtml(cmd)}: command not found</span>`);
+    println(`<span class="dim">Try <span class="clickable-cmd" onclick="runCmd('help')">help</span> for available commands.</span>`);
+    blank();
+  }
+
+  input.value = '';
+}
+
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    runCmd(input.value);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (histIdx < history.length - 1) input.value = history[++histIdx];
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (histIdx > 0) input.value = history[--histIdx];
+    else { histIdx = -1; input.value = ''; }
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    const val = input.value.trim().toLowerCase();
+    const match = Object.keys(COMMANDS).find(k => k.startsWith(val));
+    if (match) input.value = match;
+  }
+});
+
+// ── CLOCK ────────────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── MATRIX RAIN ──────────────────────────────────────────────────────────────
+(function() {
+  const canvas = document.getElementById('matrix-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.style.position = 'fixed';
+  canvas.style.inset = '0';
+  canvas.style.zIndex = '0';
+  canvas.style.opacity = '0.025';
+  canvas.style.pointerEvents = 'none';
+
+  function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const cols = Math.floor(window.innerWidth / 14);
+  const drops = Array(cols).fill(1);
+  const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ0123456789ABCDEF';
+
+  function draw() {
+    ctx.fillStyle = 'rgba(1,4,9,0.05)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#39d353';
+    ctx.font = '12px JetBrains Mono';
+    drops.forEach((y, i) => {
+      ctx.fillText(chars[Math.floor(Math.random() * chars.length)], i * 14, y * 14);
+      if (y * 14 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    });
+  }
+  setInterval(draw, 80);
+})();
+
+// ── DOWNLOAD ─────────────────────────────────────────────────────────────────
+function downloadHTML() {
+  const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'aradhya_singh_terminal_resume.html';
+  a.click();
+}
+
+function clearTerminal() { COMMANDS.clear(); }
+
+// ── BOOT ─────────────────────────────────────────────────────────────────────
+boot();
+focusInput();
+</script>
+</body>
+</html>
